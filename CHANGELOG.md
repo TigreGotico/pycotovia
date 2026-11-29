@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0a2](https://github.com/TigreGotico/pycotovia/tree/0.6.0a2) (2026-11-29)
+
+[Full Changelog](https://github.com/TigreGotico/pycotovia/compare/0.6.0a1...0.6.0a2)
+
+**Merged pull requests:**
+
+- docs: add docs/index.md [\#20](https://github.com/TigreGotico/pycotovia/pull/20) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.6.0a1](https://github.com/TigreGotico/pycotovia/tree/0.6.0a1) (2026-08-05)
 
 [Full Changelog](https://github.com/TigreGotico/pycotovia/compare/0.5.0a1...0.6.0a1)
