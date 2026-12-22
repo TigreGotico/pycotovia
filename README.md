@@ -1,143 +1,70 @@
 # pycotovia
 
-[![license: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![vibe coded](https://img.shields.io/badge/vibe--coded-%F0%9F%A4%96-ff69b4.svg)](#how-this-port-was-made-and-its-licence-please-read)
+<!-- agent-hint
+covers: what pycotovia does, how to install it and how to run it
+source: pycotovia/phonemize.py, pycotovia/cli.py, pyproject.toml
+generated: no
+verify: python -c "from pycotovia import phonemize as p, cotovia_to_ipa as i; assert p('Ola, como estás?') == 'ola komo estas ' and p('México', lang='es') == 'meksiko ' and p('México') == 'meSiko ' and p('guerra', alphabet='ipa') == 'ɡera ' and i('gerra') == 'ɡera'"
+see: docs/index.md
+-->
 
-Pure-Python G2P (grapheme-to-phoneme) phonemizer for **Galician** and **Spanish**, based on the [Cotovia](http://webs.uvigo.es/gtm_voz) TTS system.
+`pycotovia` is a pure-Python grapheme-to-phoneme (G2P) library for Galician and Spanish. It is a port of the G2P part of [Cotovia](http://webs.uvigo.es/gtm_voz), the text-to-speech system of the Multimedia Technologies Group (University of Vigo) and the Centro Ramón Piñeiro. It needs no C build.
 
-## Features
-
-- **Two languages**: Galician (`gl`) and Spanish (`es`) with language-specific exception lists and rewrite rules.
-- **One tiny dependency**: pure Python, no C extensions, no heavy ML models — [scriptconv](https://github.com/TigreGotico/scriptconv) is the only requirement.
-- **Fast enough**: single-word latency is well under 1 ms on modern hardware.
-- **Measured against the original**: every mode is scored against the Cotovia C binary on a 5000-sentence Galician corpus. The numbers and the gaps are in [docs/parity.md](docs/parity.md).
-- **Two oracles**: the default reproduces the reference build (upstream plus two adjudicated bug fixes); `keep_bugs=True` reproduces the stock upstream binary byte for byte. See [docs/oracles.md](docs/oracles.md).
-- **Multi-alphabet output**: native Cotovía notation, IPA, X-SAMPA, ARPABET, Lexique, Kirshenbaum, or RFE, picked with one argument.
-
-## Installation
+## Install
 
 ```bash
-pip install pycotovia
+uv pip install --prerelease=allow pycotovia
 ```
 
-Requires Python >= 3.11.
+It needs Python 3.11 or later and [scriptconv](https://pypi.org/project/scriptconv/).
 
-## Quick start
+## Quickstart
 
 ```python
 import pycotovia
 
-# Galician (default)
-print(pycotovia.phonemize("Ola, como estás?"))      # → "ola komo estajs"
-print(pycotovia.phonemize("guerra", lang="gl"))      # → "gerra"
-
-# Spanish
-print(pycotovia.phonemize("México", lang="es"))      # → "meksiko"
-print(pycotovia.phonemize("México", lang="gl"))      # → "meSiko"
-
-# IPA mapping
-print(pycotovia.cotovia_to_ipa("gerra"))              # → "ɣɛra"
+print(pycotovia.phonemize("Ola, como estás?"))
+print(pycotovia.phonemize("México", lang="es"))
+print(pycotovia.phonemize("México", lang="gl"))
+print(pycotovia.phonemize("guerra", alphabet="ipa"))
 ```
 
-## Output alphabets
-
-pycotovia's native output is Cotovía notation — the phoneme symbols of the
-original Cotovía TTS engine. The `alphabet` argument converts that native
-output to any alphabet supported by [scriptconv](https://github.com/TigreGotico/scriptconv):
-
-```python
-import pycotovia
-
-print(pycotovia.ALPHABETS)
-# ('cotovia', 'ipa', 'arpa', 'x-sampa', 'lexique', 'kirshenbaum', 'rfe')
-
-print(pycotovia.phonemize("guerra", lang="gl"))                        # → "gerra "  (native, default)
-print(pycotovia.phonemize("guerra", lang="gl", alphabet="ipa"))        # → "ɡera "
-print(pycotovia.phonemize("cantar", lang="gl", alphabet="x-sampa"))    # → "kanta4 "
+```text
+ola komo estas 
+meksiko 
+meSiko 
+ɡera 
 ```
 
-The default stays the native Cotovía notation, so existing calls are unaffected.
-Conversion only applies at `tra=1` (phonemes only) — the stress and syllable
-markers available at higher `tra` levels have no equivalent in the other
-notations.
-
-A symbol with no equivalent in the target alphabet raises `UnmappedSymbolError`
-rather than being dropped or mistranslated. An unknown alphabet name raises
-`AlphabetError`, listing the accepted values.
-
-## CLI
+The output is in the Cotovia notation, unless you pass `alphabet`. From the command line:
 
 ```bash
-# Galician
-echo "Ola mundo" | pycotovia
-
-# Spanish
-echo "Hola mundo" | pycotovia -l es
-
-# IPA output
-echo "Ola mundo" | pycotovia -a ipa
-
-# From file
-cat words.txt | pycotovia -l gl > phonemes.txt
+echo "Ola mundo" | pycotovia -l gl
+# ola mundo
 ```
 
-## Differences from the Cotovia binary
-
-| Aspect | pycotovia | Cotovia C binary |
-|--------|-----------|------------------|
-| Output levels | `tra=1..5` | `-t0..-t3`; `tra=N` matches `-t(N-1)` |
-| Prosody (atonic words, open e/o) | `tra=4` | `-t3` |
-| Pause and phrase-group markers | Not emitted | `#%pausa%#`, `%prop%` at `-t3` |
-| Verb timbre | Falls through to the noun rules | Resolved from the conjugation tables |
-| Word category | First entry in `palabrasFuncion.txt` | Viterbi tagger over the dictionaries |
-| Text normalisation | Not ported | Numbers, dates and abbreviations expanded |
-
-On 5000 Galician Wikipedia sentences, pycotovia reproduces 96.7% of the
-reference build's words at `tra=1` and 85.1% at `tra=4`. It is not a drop-in
-replacement for the binary. [docs/parity.md](docs/parity.md) gives the number
-for every mode, a module-by-module feature matrix, and the cause of each
-remaining gap.
+pycotovia is not a replacement for the Cotovia binary. It does not expand numbers or abbreviations. Read [Limitations](docs/limitations.md) first.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md): pipeline overview and module map
-- [docs/parity.md](docs/parity.md): verification against the Cotovia binary
-- [docs/oracles.md](docs/oracles.md): the two reference builds and the case for each bug fix
-- [docs/api.md](docs/api.md): public API reference
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order of all pages |
+| [API](docs/api.md) | Functions, output levels, alphabets and the command line |
+| [Limitations](docs/limitations.md) | What the library does not do |
+| [Architecture](docs/architecture.md) | The pipeline and the modules |
+| [Algorithm](docs/algorithm.md) | Syllables, stress and rewrite rules |
+| [Phonemes](docs/phonemes.md) | The Cotovia symbols and their IPA |
+| [Exceptions](docs/exceptions.md) | The word lists for `x` and `w` |
+| [Parity](docs/parity.md) | What matches the Cotovia binary and what does not |
+| [Oracles](docs/oracles.md) | The two binary builds that define the behaviour |
 
-## Examples
+The `examples/` directory has scripts for single words, Spanish and files.
 
-See the [examples/](examples/) directory for:
-- `basic_usage.py`: single words, phrases, IPA output
-- `spanish_usage.py`: Spanish-specific examples
-- `phrase_processing.py`: batch processing from a file
+## Origin and licence
 
-## How this port was made, and its licence (please read)
+`pycotovia` is GPL-3.0-or-later (`LICENSE`, `pyproject.toml`). Cotovia's C++ code is GPL-3.0+. Each Cotovia voice has its own licence, and this package has no voice.
 
-This is an **AI-assisted, human-guided, test-driven** port. An AI assistant read
-the public Cotovia C++ source and reimplemented the G2P subsystem (transcription
-rules, syllabification, stress assignment, exception lists) in Python. A human
-guided the effort and validated results against the original Cotovia binary. The
-human collaborators **never read the Cotovia C++ source themselves**: they drove
-and checked the work through the binary.
+An AI assistant wrote this port. It read the public Cotovia C++ source, so the port is not a clean-room implementation: it is derived from that source. A person guided the work and checked it against the Cotovia binary, without reading the source. The GPL licence follows from the derivation. Whether AI-written code carries copyright is not settled law.
 
-Because the implementing AI **read the GPL source**, this is **not a clean-room
-reimplementation** and we make no such claim. It is a source-derived port.
-Cotovia is **GPL-licensed**, so to honour the original work this project is
-licensed **GPL-3.0-or-later** (see [LICENSE](LICENSE)).
-
-**Open questions we want to be transparent about** (not legal advice):
-
-- *Was this clean-room?* No: the implementing agent read the GPL source.
-- *Could it be relicensed permissively?* Almost certainly not. A port derived
-  from GPL source is a derivative work, so we keep GPL.
-- *Can an AI originate or "assign" a licence?* Unsettled: authorship/copyright of
-  AI-generated code is legally unclear. We apply GPL-3.0 as the conservative,
-  upstream-respecting default rather than asserting any novel rights.
-
-## Acknowledgements
-
-The Cotovia G2P rules, syllabification, stress assignment and exception lists
-this port derives from are the work of the **Multimedia Technologies Group,
-University of Vigo** and the **Centro Ramón Piñeiro para a Investigación en
-Humanidades**. This credit does not imply their endorsement.
+The rules, syllabification, stress and exception lists are the work of the Multimedia Technologies Group, University of Vigo, and the Centro Ramón Piñeiro para a Investigación en Humanidades. This credit does not mean that they endorse this port.
