@@ -4,7 +4,7 @@
 covers: the public functions, the output levels, the alphabets and the command line
 source: pycotovia/__init__.py, pycotovia/phonemize.py, pycotovia/alphabets.py, pycotovia/cli.py
 generated: no
-verify: python -c "from pycotovia import phonemize as p; assert p('guerra', tra=2) == 'ge^rra ' and p('guerra', tra=4) == 'gE^-rra ' and p('a defensa', tra=4) == 'a De-fE^N-sa ' and p('cantar', alphabet='x-sampa') == 'kanta4 '"
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/api.md
 see: limitations.md
 -->
 
@@ -52,7 +52,7 @@ It returns a string. Words are separated by spaces, and the string ends in a spa
 The class form, for many calls:
 
 ```python
-from pycotovia.phonemize import Phonemizer
+from pycotovia import Phonemizer
 
 p = Phonemizer(lang="gl")
 for word in ["casa", "cantar", "guerra"]:
@@ -67,7 +67,7 @@ gerra
 
 ## Alphabets
 
-`alphabet` converts the output with `scriptconv`. `cotovia` is the native notation. `ipa`, `x-sampa` and `rfe` are the other ones to use. `rfe` raises `UnmappedSymbolError` for a few Galician words with an open `ó`, such as `ao`.
+`alphabet` converts the output with `scriptconv`. `cotovia` is the native notation. `ipa`, `x-sampa` and `rfe` are the other ones to use. `rfe` has no symbol for the open vowels `E` and `O`, so it raises `UnmappedSymbolError` for words that have one, such as the very common `é`, and `só` and `ao`.
 
 `ALPHABETS` also lists `arpa`, `lexique` and `kirshenbaum`. They raise `UnmappedSymbolError` on common words.
 

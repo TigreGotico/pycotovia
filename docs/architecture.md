@@ -4,7 +4,7 @@
 covers: the G2P pipeline and the module that does each step
 source: pycotovia/phonemize.py
 generated: no
-verify: python -c "from pycotovia.phonemize import _split_sentences as s, Phonemizer as P; assert len(s('a. b')) == 2 and P()._tokenize('amosa-lo ben-estar') == ['amosalo', 'ben', 'estar']"
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/architecture.md && python -c "import re,pathlib as l; T=''.join(re.findall(r'(?m)^\| (\x60.*?) \|',open('docs/architecture.md').read())); assert set(re.findall(r'\x60(\w+\.py)\x60',T))=={p.name for p in l.Path('pycotovia').glob('*.py')}-{'__init__.py','__main__.py','version.py','timbre_data.py'}"
 see: algorithm.md
 -->
 
@@ -24,7 +24,17 @@ flowchart TD
   I --> J[convert the alphabet]
 ```
 
-A hyphen before `lo`, `la`, `los` or `las` joins the two parts into one word (`amosa-lo` is `amosalo`). Another hyphen splits them (`ben-estar`).
+A hyphen before `lo`, `la`, `los` or `las` joins the two parts into one word (`amosa-lo` is `amosalo`). Another hyphen splits them (`ben-estar`):
+
+```python
+from pycotovia import phonemize
+
+print(phonemize("amosa-lo ben-estar"))
+```
+
+```text
+amosalo BeN estar 
+```
 
 ## Modules
 

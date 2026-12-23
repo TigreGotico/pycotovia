@@ -4,7 +4,7 @@
 covers: the word lists that change x and w, and how to add an entry
 source: pycotovia/exceptions.py, pycotovia/lookup.py
 generated: no
-verify: python -c "from pycotovia import phonemize as p; assert p('complexo anexo sandwich México') == 'kompleSo anekso sandGitS meSiko ' and p('México', lang='es') == 'meksiko '"
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/exceptions.md
 see: parity.md
 -->
 
@@ -16,12 +16,16 @@ The regular rules cannot read some words, such as Greek and Latin words where `x
 from pycotovia import phonemize
 
 print(phonemize("complexo anexo sandwich México"))
-print(phonemize("México", lang="es"))
+print(phonemize("complexo exemplo xerogl México", lang="es"))
+print(phonemize("relax tórax"))
+print(phonemize("twist newton"))
 ```
 
 ```text
 kompleSo anekso sandGitS meSiko 
-meksiko 
+komplekso eksemplo SeroGl meksiko 
+rrelaks toraks 
+twist neBtoN 
 ```
 
 ## The lists
@@ -33,11 +37,18 @@ All lists match the start of a word. They are in `pycotovia/exceptions.py`.
 | `X_PASA_A_KS` | Galician: `x` is `ks` | `anex`, `conex`, `sexo`, `taxi` |
 | `PRONUNCIANSE_CON_XE` | `x` stays `S`, even if the other list matches | `complexo`, `exem`, `oxalá` |
 | `W_PRONUNCIASE_GU` | `w` is read as `gu` | `sandwi`, `hawa`, `whisk`, `wind` |
-| `W_PRONUNCIASE_U` | `w` is read as `u` | `twist`, `newto` |
+| `W_PRONUNCIASE_U` | `w` is read as `u` | `twist` |
 
-In Spanish, `x` is `ks` in every word, except the words of `PRONUNCIANSE_CON_XE`.
+The rules for `x` run in this order:
 
-The `_prefix_match` search is the binary search of Cotovia, followed by a backward scan. Some lists are not fully sorted, so an entry can be unreachable, as in the binary. See [Parity](parity.md).
+1. A final `-x` is `ks` in both languages, whatever the lists say (`relax`, `tórax`).
+2. A word in `PRONUNCIANSE_CON_XE` keeps its `x` for the rewrite rules. The Galician rules make it `S`. The Spanish rules make it `ks` (`complexo` gives `komplekso`), or `S` at the start of the word (`xerogl`, `xeros`).
+3. In Galician, a word in `X_PASA_A_KS` has `ks`. Another word has `S`.
+4. In Spanish, every other word has `ks`.
+
+A `w` of a word in neither list is read as `b`.
+
+The `_prefix_match` search is the binary search of Cotovia, followed by a backward scan. Some lists are not fully sorted, so an entry can be unreachable, as in the binary. The entry `newto` of `W_PRONUNCIASE_U` is one: `newton` gives `neBtoN`. See [Parity](parity.md).
 
 ## Add an entry
 

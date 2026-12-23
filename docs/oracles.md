@@ -4,7 +4,7 @@
 covers: the two Cotovia builds, how to build them and why pycotovia fixes two defects
 source: tools/parity_harness.py, pycotovia/stress.py
 generated: no
-verify: python -c "from pycotovia import phonemize as p; assert p('fui cuido', tra=2) == 'fu^j ku^jDo ' and p('fui cuido', tra=2, keep_bugs=True) == 'fwi^ kwi^Do '"
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/oracles.md
 see: index.md
 -->
 
@@ -20,8 +20,15 @@ Crossing the pair is meaningless. Default pycotovia is not trying to match the p
 ```python
 from pycotovia import phonemize
 
-phonemize("fui cuido", tra=2)                   # 'fu^j ku^jDo '  fixed build
-phonemize("fui cuido", tra=2, keep_bugs=True)   # 'fwi^ kwi^Do '  stock binary
+print(phonemize("fui cuido", tra=2))                   # fixed build
+print(phonemize("fui cuido", tra=2, keep_bugs=True))   # stock binary
+print(phonemize("Luís Muíños Ruíz", tra=2))
+```
+
+```text
+fu^j ku^jDo 
+fwi^ kwi^Do 
+lwi^s mwi^Jos rrwi^T 
 ```
 
 ## Building both
@@ -86,7 +93,7 @@ if (!((*(p-1)=='u') && p>palabra+1 && ( (*p-2)=='q' || (*p-2)=='g' ) ))
    `u` follows a `q` or a `g`. `(*p)-2` does not answer it, and comparing a
    character-arithmetic result against a letter is meaningless.
 
-**Why the fixed behaviour is the linguistically correct one.** In Galician the sequence `ui` outside `qu`/`gu` is a falling diphthong: the nucleus is the `u` and the `i` is the semivowel, /uj/. This is what the RAG/ILG *Normas ortográficas e morfolóxicas do idioma galego* prescribe, and it is why *fui*, *cuido*, *Luís*, *Muíños* and *Ruíz* are stressed on the `u`.
+**Why the fixed behaviour is the linguistically correct one.** In Galician the sequence `ui` outside `qu`/`gu` is a falling diphthong: the nucleus is the `u` and the `i` is the semivowel, /uj/. This is what the RAG/ILG *Normas ortográficas e morfolóxicas do idioma galego* prescribe, and it is why *fui*, *cuido* and *Luis* are stressed on the `u`. A written accent on the `i` marks another stress: *Luís*, *Muíños* and *Ruíz* are stressed on the `i` in both builds.
 
 | Word | fixed | pristine | Correct? |
 |------|-------|----------|----------|

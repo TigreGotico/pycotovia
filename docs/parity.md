@@ -4,7 +4,7 @@
 covers: which parts of the Cotovia G2P pycotovia ports, and where its output differs
 source: tools/parity_harness.py, tests/test_parity.py, tests/test_morphology.py
 generated: no
-verify: grep -q 'MINIMUM_AGREEMENT = 0.92' tests/test_morphology.py && test -f tools/parity_harness.py
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/parity.md && python -c "import re; m=re.search(r'[b]elow (\d+) %',open('docs/parity.md').read())[1]; assert 'MINIMUM_AGREEMENT = 0.'+m in open('tests/test_morphology.py').read()"
 see: oracles.md
 -->
 
@@ -86,7 +86,17 @@ The reference build has two fixes of upstream defects. [Oracles](oracles.md) giv
 
 `comprobar_en_lista_de_inicio_de_palabras()` in `trat_fon.cpp` runs a binary search on a list that is not fully sorted, then a backward scan. `lookup.buscar_inicio()` ports it. Some entries after a break in the order cannot be reached.
 
-One known difference stays. The binary reads `twist` with an extra `e` (`tewi^st`), and pycotovia gives `twi^st`.
+One known difference stays. The binary reads `twist` with an extra `e` (`tewi^st`), and pycotovia gives `twi^st`:
+
+```python
+from pycotovia import phonemize
+
+print(phonemize("twist", tra=2))
+```
+
+```text
+twi^st 
+```
 
 A line with one bare `é` or `ó` comes out closed in the binary and open in pycotovia. It matters only if you call the API with that single letter.
 
