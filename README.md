@@ -1,79 +1,70 @@
 # pycotovia
 
-Pure-Python G2P (grapheme-to-phoneme) phonemizer for **Galician** and **Spanish**, based on the [Cotovia](http://webs.uvigo.es/gtm_voz) TTS system.
+<!-- agent-hint
+covers: what pycotovia does, how to install it and how to run it
+source: pycotovia/phonemize.py, pycotovia/cli.py, pyproject.toml
+generated: no
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" README.md
+see: docs/index.md
+-->
 
-## Features
+`pycotovia` is a pure-Python grapheme-to-phoneme (G2P) library for Galician and Spanish. It is a port of the G2P part of [Cotovia](http://webs.uvigo.es/gtm_voz), the text-to-speech system of the Multimedia Technologies Group (University of Vigo) and the Centro Ramón Piñeiro. It needs no C build.
 
-- **Two languages** — Galician (`gl`) and Spanish (`es`) with language-specific exception lists and rewrite rules.
-- **Zero dependencies** — pure Python, no C extensions, no heavy ML models.
-- **Fast enough** — single-word latency is well under 1 ms on modern hardware.
-- **Parity-tested** — verified against the original Cotovia C binary for Galician (see [docs/parity.md](docs/parity.md)).
-- **IPA output** — optional mapping from Cotovia phoneme symbols to IPA.
-
-## Installation
+## Install
 
 ```bash
-pip install pycotovia
+uv pip install --prerelease=allow pycotovia
 ```
 
-Requires Python >= 3.11.
+It needs Python 3.11 or later and [scriptconv](https://pypi.org/project/scriptconv/).
 
-## Quick start
+## Quickstart
 
 ```python
 import pycotovia
 
-# Galician (default)
-print(pycotovia.phonemize("Ola, como estás?"))      # → "ola komo estajs"
-print(pycotovia.phonemize("guerra", lang="gl"))      # → "gerra"
-
-# Spanish
-print(pycotovia.phonemize("México", lang="es"))      # → "meksiko"
-print(pycotovia.phonemize("México", lang="gl"))      # → "meSiko"
-
-# IPA mapping
-print(pycotovia.cotovia_to_ipa("gerra"))              # → "ɣɛra"
+print(pycotovia.phonemize("Ola, como estás?"))
+print(pycotovia.phonemize("México", lang="es"))
+print(pycotovia.phonemize("México", lang="gl"))
+print(pycotovia.phonemize("guerra", alphabet="ipa"))
 ```
 
-## CLI
+```text
+ola komo estas 
+meksiko 
+meSiko 
+ɡera 
+```
+
+The output is in the Cotovia notation, unless you pass `alphabet`. From the command line:
 
 ```bash
-# Galician
-echo "Ola mundo" | pycotovia
-
-# Spanish
-echo "Hola mundo" | pycotovia -l es
-
-# From file
-cat words.txt | pycotovia -l gl > phonemes.txt
+echo "Ola mundo" | pycotovia -l gl
+# ola mundo
 ```
 
-## Differences from the Cotovia binary
-
-| Aspect | pycotovia | Cotovia C binary |
-|--------|-----------|------------------|
-| Timbre (open/closed e/o) | Not applied in transcription mode | Same — only used for voice-building |
-| Stress in `bui`, `fui`, `cuido` | Correctly shifts to `u` (`buj`, `fuj`, `kujDo`) | Bug: keeps stress on `i` (`bwi`, `fwi`, `kwiDo`) due to a precedence error in `aguda()` / `grave()` |
-
-See [docs/parity.md](docs/parity.md) for the full parity test results and the deliberate divergences.
+pycotovia is not a replacement for the Cotovia binary. It does not expand numbers or abbreviations. Read [Limitations](docs/limitations.md) first.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md) — pipeline overview and module map
-- [docs/parity.md](docs/parity.md) — verification against the Cotovia binary
-- [docs/api.md](docs/api.md) — public API reference
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order of all pages |
+| [API](docs/api.md) | Functions, output levels, alphabets and the command line |
+| [Limitations](docs/limitations.md) | What the library does not do |
+| [Architecture](docs/architecture.md) | The pipeline and the modules |
+| [Algorithm](docs/algorithm.md) | Syllables, stress and rewrite rules |
+| [Phonemes](docs/phonemes.md) | The Cotovia symbols and their IPA |
+| [Exceptions](docs/exceptions.md) | The word lists for `x` and `w` |
+| [Parity](docs/parity.md) | What matches the Cotovia binary and what does not |
+| [Oracles](docs/oracles.md) | The two binary builds that define the behaviour |
 
-## Examples
+The `examples/` directory has scripts for single words, Spanish and files.
 
-See the [examples/](examples/) directory for:
-- `basic_usage.py` — single words, phrases, and IPA
-- `spanish_usage.py` — Spanish-specific examples
-- `phrase_processing.py` — batch processing from a file
+## Origin and licence
 
-## License
+`pycotovia` is GPL-3.0-or-later (`LICENSE`, `pyproject.toml`). Cotovia's C++ code is GPL-3.0+. Each Cotovia voice has its own licence, and this package has no voice.
 
-Apache-2.0 — this is a clean-room reimplementation in Python, not a derivative of the C++ source.
+An AI assistant wrote this port. It read the public Cotovia C++ source, so the port is not a clean-room implementation: it is derived from that source. A person guided the work and checked it against the Cotovia binary, without reading the source. The GPL licence follows from the derivation. Whether AI-written code carries copyright is not settled law.
 
-## Acknowledgements
-
-This is a clean-room port of the Cotovia G2P subsystem (transcription rules, syllabification, stress assignment, and exception lists) from C++ to Python. Cotovia was developed by the Multimedia Technologies Group at the University of Vigo and the Centro Ramón Piñeiro for Research in Humanities.
+The rules, syllabification, stress and exception lists are the work of the Multimedia Technologies Group, University of Vigo, and the Centro Ramón Piñeiro para a Investigación en Humanidades. This credit does not mean that they endorse this port.

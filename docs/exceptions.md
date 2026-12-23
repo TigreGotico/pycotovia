@@ -1,163 +1,62 @@
-# Exception word lists
+# Exception lists
 
-pycotovia (like the Cotovia binary) uses hardcoded exception lists for words that don't follow the regular G2P rules. This document explains each list and how to add to it.
+<!-- agent-hint
+covers: the word lists that change x and w, and how to add an entry
+source: pycotovia/exceptions.py, pycotovia/lookup.py
+generated: no
+verify: python -c "import re,sys,subprocess as s,textwrap as w; t=open(sys.argv[1]).read(); b=lambda k: ''.join(w.dedent(x) for x in re.findall(r'^ *\x60{3}'+k+r'\n(.*?)^ *\x60{3}',t,re.S|re.M)); f=lambda p: p.stdout+'FAILED'*bool(p.returncode); r=lambda *c: f(s.run(c,capture_output=True,text=True)); sys.exit(r(sys.executable,'-c',b('python'))!=b('text') or any(r('bash','-c',c).split()!=re.sub('(?m)^# ','',o).split() for c,o in re.findall(r'(?m)^(\w.*)\n((?:# .*\n)+)',b('bash'))))" docs/exceptions.md
+see: parity.md
+-->
 
-## Why exceptions exist
+The regular rules cannot read some words, such as Greek and Latin words where `x` is `/ks/`, and foreign words with `w`. Cotovia has hand-made lists for them, and this package ports them.
 
-A purely rule-based G2P cannot handle:
-
-- **Etymological exceptions** — words borrowed from Greek/Latin where `x` is /ks/ instead of /ʃ/
-- **Foreign loanwords** — words like "sandwich" where `w` is pronounced /gu/ or /u/
-- **Proper nouns** — place names, brand names that have established pronunciation
-
-The Cotovia authors built these lists by hand over years of TTS development. pycotovia ports them directly.
-
-## Exception lists
-
-### 1. X_PASA_A_KS (Galician)
-
-Words where `x` should be pronounced /ks/ instead of /ʃ/ (the Galician default).
-
-These are mostly Greek/Latin-derived words:
+## Example
 
 ```python
-X_PASA_A_KS = [
-    "anex", "anorex", "apirex", "aprox", "asex", "asfix",
-    "atarax", "atax", "auxo", "axes", "axila", "axio",
-    "biconvex", "bisex", "boxe", "caquex", "carbox",
-    "coax", "coex", "conex", "convex", "coxal",
-    "desconex", "dislex", "eflux", "epistax", "ex",
-    "flex", "fluxi", "galaxi", "hexa", "hexo",
-    "hidroxi", "homosex", "index", "inflex", "intox",
-    "laxan", "laxi", "lexem", "luxa", "marxis",
-    "maxil", "mix", "monoxi", "nex", "ox",
-    "paralax", "pirex", "proxene", "radiotax",
-    "reflexi", "sexis", "sexo", "sext", "sexua",
-    "sintax", "six", "taxat", "taxi", "toxi",
-    "unisex", "vexil", ...
-]
+from pycotovia import phonemize
+
+print(phonemize("complexo anexo sandwich México"))
+print(phonemize("complexo exemplo xerogl México", lang="es"))
+print(phonemize("relax tórax"))
+print(phonemize("twist newton"))
 ```
 
-**Example:**
-- `anex` → `ane` + `ks` + `` → `aneks` (not `aneS`)
-- `conex` → `koneks` (not `koneS`)
-
-**Note:** The exception is prefix-based. If a word starts with any of these prefixes, the `x` is replaced with `ks`.
-
-### 2. PRONUNCIANSE_CON_XE (Galician)
-
-Words where `x` should be pronounced as in "xe" (the Galician default /ʃ/), NOT as /ks/. This is the **inverse** of the above list.
-
-These are words that might look like they should be in X_PASA_A_KS but are not:
-
-```python
-PRONUNCIANSE_CON_XE = [
-    "complexo", "exacu", "execu", "exem", "exerc",
-    "exip", "oxalá", "oxiv", "saxit", "saxon",
-    "xerogl", "xeron", "xeros",
-]
+```text
+kompleSo anekso sandGitS meSiko 
+komplekso eksemplo SeroGl meksiko 
+rrelaks toraks 
+twist neBtoN 
 ```
 
-**Example:**
-- `complexo` → `complexo` (x stays x, becomes /ʃ/)
-- `exacu` → `exacu` (x stays x, becomes /ʃ/)
+## The lists
 
-### 3. W_PRONUNCIASE_GU (Spanish/Galician)
+All lists match the start of a word. They are in `pycotovia/exceptions.py`.
 
-Foreign loanwords where `w` is pronounced /gu/ or /gw/:
+| List | Effect | Examples of entries |
+| :--- | :--- | :--- |
+| `X_PASA_A_KS` | Galician: `x` is `ks` | `anex`, `conex`, `sexo`, `taxi` |
+| `PRONUNCIANSE_CON_XE` | `x` stays `S`, even if the other list matches | `complexo`, `exem`, `oxalá` |
+| `W_PRONUNCIASE_GU` | `w` is read as `gu` | `sandwi`, `hawa`, `whisk`, `wind` |
+| `W_PRONUNCIASE_U` | `w` is read as `u` | `twist` |
 
-```python
-W_PRONUNCIASE_GU = [
-    "darwi", "hawa", "sandwi", "taiwa",
-    "walk", "wash", "whisk", "winch", "wind",
-]
-```
+The rules for `x` run in this order:
 
-**Example:**
-- `sandwich` → `sand` + `gu` + `ich` → `sandguich` → `sandGitS` (Spanish) / `sandGuic` (Galician)
-- `hawa` → `hagua` → `agua` (after rules)
+1. A final `-x` is `ks` in both languages, whatever the lists say (`relax`, `tórax`).
+2. A word in `PRONUNCIANSE_CON_XE` keeps its `x` for the rewrite rules. The Galician rules make it `S`. The Spanish rules make it `ks` (`complexo` gives `komplekso`), or `S` at the start of the word (`xerogl`, `xeros`).
+3. In Galician, a word in `X_PASA_A_KS` has `ks`. Another word has `S`.
+4. In Spanish, every other word has `ks`.
 
-### 4. W_PRONUNCIASE_U (Spanish/Galician)
+A `w` of a word in neither list is read as `b`.
 
-Foreign loanwords where `w` is pronounced /u/:
+The `_prefix_match` search is the binary search of Cotovia, followed by a backward scan. Some lists are not fully sorted, so an entry can be unreachable, as in the binary. The entry `newto` of `W_PRONUNCIASE_U` is one: `newton` gives `neBtoN`. See [Parity](parity.md).
 
-```python
-W_PRONUNCIASE_U = [
-    "twist", "newto",
-]
-```
+## Add an entry
 
-**Example:**
-- `twist` → `t` + `u` + `ist` → `tuist` → `twist` (after rules)
-- `newto` → `ne` + `u` + `to` → `neuto` → `newto` (after rules)
+1. Add the start of the word to its list in `pycotovia/exceptions.py`.
+2. Add a test to `tests/test_phonemize.py`.
+3. Run `pytest -q tests/test_phonemize.py`.
 
-### 5. Spanish X → KS (implicit)
+An entry matches each word that starts with it, so `maxil` also matches `maxilar`.
 
-For Spanish (`lang="es"`), ALL words with `x` are pronounced /ks/ by default, except those in PRONUNCIANSE_CON_XE. The exception list is much simpler:
-
-```python
-# In Spanish mode:
-if 'x' in word_lower:
-    idx = word_lower.index('x')
-    return word[:idx] + "ks" + word[idx + 1:]
-```
-
-**Example:**
-- `México` (Spanish) → `méksico` → `meksiko` (after rules)
-- `México` (Galician) → `méxico` → `meSiko` (after rules, x → /ʃ/)
-
-## How exceptions are processed
-
-The pipeline is:
-
-1. **Lowercase** the word
-2. **Check `trata_excepcions_xe`** (language-specific x handling)
-3. **Check `trata_excepcions_w`** (w handling)
-4. Proceed to syllabification
-
-If an exception matches, the word is modified BEFORE syllabification. If no exception matches, the word goes through unchanged.
-
-## Adding new exceptions
-
-To add a new exception:
-
-1. Identify which list it belongs to (X, W, or a new list)
-2. Add the prefix to the appropriate list in `pycotovia/exceptions.py`
-3. Add a test case in `tests/test_phonemize.py`
-4. Run `pytest tests/test_phonemize.py` to verify
-
-### Example: adding a new X exception
-
-```python
-# In exceptions.py:
-X_PASA_A_KS = [
-    # ... existing entries ...
-    "maxilo",  # new entry
-]
-```
-
-```python
-# In tests/test_phonemize.py:
-def test_maxilo_exception(self):
-    self.assertEqual(phonemize("maxilo", lang="gl").strip(), "maksilo")
-```
-
-### Important notes
-
-- **Prefix matching**: The exception lists use prefix matching. Adding "maxilo" will also match "maxilofacial".
-- **Order matters**: PRONUNCIANSE_CON_XE is checked BEFORE X_PASA_A_KS. If a word is in both lists, it will use the XE pronunciation.
-- **Language-specific**: X_PASA_A_KS is only used in Galician mode. Spanish mode uses a blanket `x` → `ks` rule.
-
-## Limitations of exceptions
-
-- **Not exhaustive**: The lists cover common words but not all possible words.
-- **No ML**: The system cannot learn new exceptions from data.
-- **Prefix only**: The matching is by prefix, not by full word or by suffix.
-- **No context**: A word is matched the same way regardless of sentence context.
-
-## See also
-
-- `docs/phonetics.md` — phonetics background
-- `docs/algorithm.md` — full algorithm walkthrough
-- `docs/phonemes.md` — phoneme inventory
-- `docs/limitations.md` — what the system does not do
+---
+[← Phonemes](phonemes.md) · [Home](index.md) · [Parity →](parity.md)
